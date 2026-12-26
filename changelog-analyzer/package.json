@@ -1,0 +1,14 @@
+{
+  "name": "changelog-analyzer",
+  "version": "1.0.0",
+  "description": "Paste a changelog URL — extract new version entries and get an AI analysis of breaking changes, features, and upgrade safety. Zero dependencies, with deterministic mock fallback.",
+  "type": "module",
+  "main": "server.js",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

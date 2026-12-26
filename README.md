@@ -9,6 +9,7 @@ Small, zero-dependency Node.js tools built for real-world freelance/automation u
 | [scrape-api](scrape-api/) | REST API that scrapes any URL → clean `title`/`text`/`links` JSON | Node.js `http` + `fetch` |
 | [changelog-watch](changelog-watch/) | CLI that polls a changelog page and reports new versions (stateful diffing) | Node.js CLI |
 | [ai-proxy](ai-proxy/) | HTTP proxy routing chat requests to OpenAI / Anthropic / Gemini, with mock fallback | Node.js `http` + `fetch` |
+| [changelog-analyzer](changelog-analyzer/) | **Flagship:** AI-powered changelog analyzer — tracks release pages, diffs versions, generates LLM summaries of breaking changes | Node.js full-stack, zero-dep |
 
 ## Quick start
 
