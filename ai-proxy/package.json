@@ -1,0 +1,14 @@
+{
+  "name": "ai-proxy",
+  "version": "1.0.0",
+  "description": "Tiny HTTP proxy that routes chat messages to OpenAI, Anthropic, or Gemini — with a deterministic mock fallback when no API key is configured.",
+  "type": "module",
+  "main": "server.js",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

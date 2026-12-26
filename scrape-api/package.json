@@ -1,0 +1,14 @@
+{
+	"name": "scrape-api",
+	"version": "1.0.0",
+	"description": "Zero-dependency REST API that scrapes any URL and returns clean text, title, and links as JSON.",
+	"type": "module",
+	"main": "server.js",
+	"scripts": {
+		"start": "node server.js"
+	},
+	"engines": {
+		"node": ">=18"
+	},
+	"license": "MIT"
+}

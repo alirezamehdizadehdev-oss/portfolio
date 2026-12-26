@@ -1,0 +1,14 @@
+{
+  "name": "changelog-watch",
+  "version": "1.0.0",
+  "description": "Watch a changelog or releases page and report new versions since last run.",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}
