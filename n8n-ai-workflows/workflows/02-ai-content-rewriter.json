@@ -1,0 +1,118 @@
+{
+  "name": "02-ai-content-rewriter",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rewrite",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "22222222-0000-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "ai-content-rewriter"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"model\": \"gpt-4o-mini\", \"messages\": [{ \"role\": \"system\", \"content\": \"You are an expert copy editor. Rewrite the user's text to be clearer, more engaging, and publication-ready. Preserve meaning and tone unless asked otherwise. Output ONLY the rewritten text.\" }, { \"role\": \"user\", \"content\": \"Rewrite this text:\\n\\n{{ $json.body.text || $json.body.content || $json.text }}\" }], \"temperature\": 0.7 }",
+        "options": {}
+      },
+      "id": "22222222-0000-4000-8000-000000000002",
+      "name": "Rewrite with OpenAI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "openai-key",
+          "name": "OpenAI API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first().json;\nconst rewritten = res.choices?.[0]?.message?.content ?? 'ERROR: could not parse model response';\nreturn [{ json: { rewritten } }];"
+      },
+      "id": "22222222-0000-4000-8000-000000000003",
+      "name": "Extract Rewritten Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"rewritten\": {{ JSON.stringify($json.rewritten) }}, \"original_length\": {{ ($('Webhook').first().json.body.text || '').length }} }",
+        "options": {}
+      },
+      "id": "22222222-0000-4000-8000-000000000004",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [660, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Rewrite with OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rewrite with OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Extract Rewritten Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Rewritten Text": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "versionId": "a1b2c3d4-0000-4000-8000-000000000002"
+}

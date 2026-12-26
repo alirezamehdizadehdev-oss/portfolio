@@ -1,0 +1,9 @@
+{
+	"name": "n8n-ai-workflows",
+	"version": "1.0.0",
+	"description": "Ready-to-import n8n workflow templates combining automation triggers with LLM calls.",
+	"type": "module",
+	"private": true,
+	"scripts": { "validate": "node validate.js" },
+	"license": "MIT"
+}

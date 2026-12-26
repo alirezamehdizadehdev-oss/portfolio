@@ -1,0 +1,14 @@
+{
+  "name": "ai-code-reviewer",
+  "version": "1.0.0",
+  "description": "GitHub-App-style pull request reviewer: receives pull_request webhooks (HMAC-verified), generates an LLM code review, and posts it as a PR comment. Zero dependencies, demo mode with no credentials.",
+  "type": "module",
+  "main": "server.js",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

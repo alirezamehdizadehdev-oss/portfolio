@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>prompt-manager</title>
+<style>
+  :root { --bg:#0f1117; --panel:#171a23; --border:#262a35; --text:#e6e6e6; --muted:#888; --accent:#7aa2ff; --danger:#ff7a7a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:1rem 1.5rem; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:1rem; }
+  header h1 { font-size:1.2rem; margin:0; }
+  .badge { font-size:.75rem; color:var(--muted); border:1px solid var(--border); border-radius:99px; padding:.15rem .6rem; }
+  main { display:grid; grid-template-columns:300px 1fr; gap:1rem; padding:1rem 1.5rem; max-width:1200px; margin:0 auto; }
+  @media (max-width:800px){ main{grid-template-columns:1fr;} }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:1rem; }
+  .panel h2 { font-size:.9rem; margin:0 0 .75rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  button { background:var(--accent); color:#0b0e14; border:0; border-radius:6px; padding:.45rem .9rem; font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button.small { padding:.25rem .6rem; font-size:.8rem; }
+  button:disabled { opacity:.5; cursor:default; }
+  input, textarea, select { width:100%; background:#0b0d12; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:.5rem; font:inherit; }
+  textarea { font-family:ui-monospace,Consolas,monospace; font-size:.85rem; min-height:160px; resize:vertical; }
+  label { display:block; font-size:.8rem; color:var(--muted); margin:.6rem 0 .25rem; }
+  .item { padding:.55rem .6rem; border-radius:6px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
+  .item:hover { background:#1e2230; }
+  .item.active { background:#1e2230; border-left:3px solid var(--accent); }
+  .item .name { font-weight:600; }
+  .item .sub { font-size:.75rem; color:var(--muted); }
+  .row { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+  .vargrid { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+  pre { background:#0b0d12; border:1px solid var(--border); border-radius:6px; padding:.75rem; white-space:pre-wrap; word-break:break-word; max-height:340px; overflow:auto; font-size:.85rem; }
+  .muted { color:var(--muted); font-size:.8rem; }
+  .err { color:var(--danger); font-size:.85rem; min-height:1.1em; }
+  .toast { position:fixed; bottom:1rem; right:1rem; background:#1e2230; border:1px solid var(--accent); padding:.6rem 1rem; border-radius:8px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>prompt-manager</h1>
+  <span class="badge" id="health">checking…</span>
+  <span class="muted">save · version · run · share prompts</span>
+</header>
+<main>
+  <section class="panel">
+    <div class="row" style="justify-content:space-between">
+      <h2>Prompts</h2>
+      <button class="small" id="newBtn">+ New</button>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <section>
+    <div class="panel" id="editor" style="margin-bottom:1rem">
+      <h2>Editor</h2>
+      <div class="row">
+        <div style="flex:1"><label>Name</label><input id="name" placeholder="e.g. Code reviewer"></div>
+        <div style="min-width:220px"><label>Version history</label>
+          <select id="versionSel"><option value="">latest</option></select>
+        </div>
+      </div>
+      <label>Template — use {{variable}} placeholders</label>
+      <textarea id="template" placeholder="Review this code and suggest improvements:&#10;&#10;{{code}}&#10;&#10;Tone: {{tone}}"></textarea>
+      <div class="row" style="margin-top:.6rem">
+        <button id="saveBtn">Save new version</button>
+        <button class="ghost" id="copyShareBtn">Copy share link</button>
+        <span class="err" id="editorErr"></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Run</h2>
+      <div class="row">
+        <div style="flex:1"><label>Provider (blank = auto)</label>
+          <select id="provider"><option value="">auto</option><option>openai</option><option>anthropic</option><option>gemini</option></select></div>
+        <div style="flex:1"><label>Model (blank = default)</label><input id="model" placeholder="provider default"></div>
+      </div>
+      <div class="vargrid" id="vars"></div>
+      <div class="row" style="margin-top:.6rem">
+        <button id="runBtn">▶ Run latest version</button>
+        <span class="muted" id="runMeta"></span>
+      </div>
+      <label>Output</label>
+      <pre id="output">—</pre>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null;   // full prompt object
+let prompts = [];
+
+async function api(path, opts) {
+  const r = await fetch(path, { headers: { 'content-type': 'application/json' }, ...opts });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  return data;
+}
+
+async function refresh() {
+  const d = await api('/api/prompts');
+  prompts = d.prompts;
+  const list = $('list');
+  list.innerHTML = '';
+  for (const p of prompts) {
+    const el = document.createElement('div');
+    el.className = 'item' + (current && current.id === p.id ? ' active' : '');
+    el.innerHTML = `<div><div class="name"></div><div class="sub">v${p.latestVersion} · ${p.versionCount} version${p.versionCount>1?'s':''} · ${p.variables.join(', ')||'no vars'}</div></div>`;
+    el.querySelector('.name').textContent = p.name;
+    el.onclick = () => select(p.id);
+    list.appendChild(el);
+  }
+  if (!prompts.length) list.innerHTML = '<p class="muted">No prompts yet — click + New.</p>';
+}
+
+async function select(id) {
+  current = await api('/api/prompts/' + id);
+  $('name').value = current.name;
+  const sel = $('versionSel');
+  sel.innerHTML = '<option value="">latest</option>' +
+    current.versions.map(v => `<option value="${v.v}">v${v.v} — ${new Date(v.createdAt).toLocaleString()}</option>`).reverse().join('');
+  const latest = current.versions[current.versions.length - 1];
+  $('template').value = latest.template;
+  renderVars(latest.template);
+  $('output').textContent = '—';
+  $('runMeta').textContent = '';
+  $('editorErr').textContent = '';
+  refresh(); // update active highlight
+}
+
+function renderVars(template) {
+  const vars = [...new Set([...template.matchAll(/\{\{\s*([\w.-]+)\s*\}\}/g)].map(m => m[1]))];
+  const grid = $('vars');
+  grid.innerHTML = '';
+  for (const v of vars) {
+    const d = document.createElement('div');
+    d.innerHTML = `<label>${v}</label><input data-var="${v}" placeholder="value for ${v}">`;
+    grid.appendChild(d);
+  }
+  if (!vars.length) grid.innerHTML = '<p class="muted">This template has no {{variables}}.</p>';
+}
+
+$('newBtn').onclick = () => {
+  current = null;
+  $('name').value = ''; $('template').value = 'You are a helpful assistant.\n\nTask: {{task}}';
+  $('versionSel').innerHTML = '<option value="">latest</option>';
+  renderVars($('template').value);
+  $('output').textContent = '—'; $('runMeta').textContent = '';
+  refresh();
+};
+
+$('versionSel').onchange = () => {
+  if (!current) return;
+  const v = Number($('versionSel').value);
+  const found = current.versions.find(x => x.v === v);
+  if (found) { $('template').value = found.template; renderVars(found.template); }
+};
+
+$('template').oninput = () => renderVars($('template').value);
+
+$('saveBtn').onclick = async () => {
+  $('editorErr').textContent = '';
+  try {
+    const name = $('name').value.trim();
+    const template = $('template').value;
+    if (!name || !template.trim()) throw new Error('name and template are required');
+    if (!current) {
+      current = await api('/api/prompts', { method: 'POST', body: JSON.stringify({ name, template }) });
+    } else {
+      current = await api(`/api/prompts/${current.id}/versions`, { method: 'POST', body: JSON.stringify({ template }) });
+      // keep name in sync client-side; rename is out of scope
+    }
+    await refresh();
+    $('runMeta').textContent = `saved v${current.versions[current.versions.length-1].v}`;
+  } catch (e) { $('editorErr').textContent = e.message; }
+};
+
+$('copyShareBtn').onclick = async () => {
+  if (!current) { $('editorErr').textContent = 'save the prompt first'; return; }
+  const url = `${location.origin}/s/${current.shareId}`;
+  try { await navigator.clipboard.writeText(url); $('runMeta').textContent = 'share link copied'; }
+  catch { prompt('Copy this link:', url); }
+};
+
+$('runBtn').onclick = async () => {
+  if (!current) { $('runMeta').textContent = 'select or create a prompt first'; return; }
+  $('runBtn').disabled = true;
+  $('output').textContent = 'running…';
+  try {
+    const variables = {};
+    document.querySelectorAll('#vars [data-var]').forEach(i => { if (i.value) variables[i.dataset.var] = i.value; });
+    const body = { variables };
+    if ($('provider').value) body.provider = $('provider').value;
+    if ($('model').value.trim()) body.model = $('model').value.trim();
+    const r = await api(`/api/prompts/${current.id}/run`, { method: 'POST', body: JSON.stringify(body) });
+    $('output').textContent = r.output;
+    $('runMeta').textContent = `${r.provider}/${r.model} · v${r.version}` + (r.mock ? ' · mock mode' : '');
+  } catch (e) {
+    $('output').textContent = '';
+    $('runMeta').textContent = 'error: ' + e.message;
+  } finally { $('runBtn').disabled = false; }
+};
+
+(async () => {
+  try {
+    const h = await api('/api/health');
+    $('health').textContent = 'llm: ' + h.llm.join(', ');
+  } catch { $('health').textContent = 'server unreachable'; }
+  await refresh();
+})();
+</script>
+</body>
+</html>

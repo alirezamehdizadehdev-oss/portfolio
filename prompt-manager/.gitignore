@@ -1,0 +1,4 @@
+node_modules/
+.env
+.prompt-manager-data.json
+.prompt-manager-data.json.tmp
